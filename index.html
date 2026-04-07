@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Data Visualization Dashboard – Abhay Bhat</title>
+<script src="https://cdn.jsdelivr.net/npm/vega@5"></script>
+<script src="https://cdn.jsdelivr.net/npm/vega-lite@5"></script>
+<script src="https://cdn.jsdelivr.net/npm/vega-embed@6"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#06060f;--surface:#0e0e1c;--surface2:#151526;--border:#1e1e38;
+  --accent:#7c6cff;--accent2:#ff6c9d;--accent3:#6cf0c2;
+  --text:#e8e8f5;--muted:#6b6b90;
+  --font-head:'Syne',sans-serif;--font-mono:'Space Mono',monospace;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--font-head);min-height:100vh;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");pointer-events:none;z-index:999;opacity:.35;}
+
+/* HEADER */
+header{position:relative;padding:44px 56px 32px;border-bottom:1px solid var(--border);overflow:hidden;}
+header::after{content:'';position:absolute;bottom:-1px;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--accent),var(--accent2),var(--accent3),var(--accent));background-size:300% 100%;animation:gradShift 4s linear infinite;}
+@keyframes gradShift{to{background-position:300% 0}}
+.hglow{position:absolute;top:-80px;left:180px;width:520px;height:320px;background:radial-gradient(ellipse,rgba(124,108,255,.16) 0%,transparent 70%);pointer-events:none;}
+.eyebrow{font-family:var(--font-mono);font-size:.68rem;letter-spacing:3px;text-transform:uppercase;color:var(--accent);margin-bottom:10px;display:flex;align-items:center;gap:8px;}
+.eyebrow::before{content:'';display:inline-block;width:20px;height:1px;background:var(--accent);}
+h1{font-size:clamp(1.7rem,3.2vw,2.6rem);font-weight:800;letter-spacing:-.4px;line-height:1.15;}
+h1 span{background:linear-gradient(120deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.author-row{margin-top:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+.author-chip{display:flex;align-items:center;gap:8px;background:var(--surface2);border:1px solid var(--border);border-radius:100px;padding:6px 14px 6px 8px;font-family:var(--font-mono);font-size:.76rem;}
+.avatar{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:.68rem;font-weight:700;color:#fff;}
+.chip{font-family:var(--font-mono);font-size:.7rem;color:var(--muted);background:var(--surface2);border:1px solid var(--border);border-radius:4px;padding:4px 10px;}
+.chip strong{color:var(--accent3);}
+
+/* NAV */
+.nav-wrap{position:sticky;top:0;z-index:100;background:rgba(6,6,15,.9);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);padding:0 56px;}
+.nav-tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;}
+.nav-tabs::-webkit-scrollbar{display:none}
+.nav-tab{position:relative;padding:15px 20px;font-family:var(--font-mono);font-size:.7rem;letter-spacing:.5px;color:var(--muted);cursor:pointer;border:none;background:none;white-space:nowrap;transition:color .2s;text-transform:uppercase;}
+.nav-tab::after{content:'';position:absolute;bottom:0;left:20px;right:20px;height:2px;background:var(--accent);transform:scaleX(0);transform-origin:center;transition:transform .25s cubic-bezier(.4,0,.2,1);border-radius:2px 2px 0 0;}
+.nav-tab:hover{color:var(--text);}
+.nav-tab.active{color:var(--accent);}
+.nav-tab.active::after{transform:scaleX(1);}
+.tnum{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:3px;background:var(--surface2);margin-right:6px;font-size:.6rem;}
+.nav-tab.active .tnum{background:var(--accent);color:#fff;}
+.nav-tab.mv .tnum{background:linear-gradient(135deg,var(--accent),var(--accent2)) !important;color:#fff;}
+.nav-tab.mv{color:var(--accent2);}
+.nav-tab.mv.active{color:var(--accent2);}
+.nav-tab.mv::after{background:linear-gradient(90deg,var(--accent),var(--accent2));}
+
+/* PAGES */
+.page{display:none;animation:fadeUp .3s ease;}
+.page.active{display:block;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.page-inner{max-width:1380px;margin:0 auto;padding:40px 56px 60px;}
+
+/* CHART HERO */
+.chart-hero{margin-bottom:24px;display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:14px;}
+.eyebrow-sm{font-family:var(--font-mono);font-size:.66rem;letter-spacing:2.5px;text-transform:uppercase;color:var(--accent2);margin-bottom:7px;}
+.page-title{font-size:1.55rem;font-weight:800;letter-spacing:-.3px;}
+.page-desc{margin-top:7px;font-family:var(--font-mono);font-size:.76rem;color:var(--muted);max-width:520px;line-height:1.75;}
+.int-pill{display:flex;align-items:center;gap:6px;background:var(--surface2);border:1px solid var(--border);border-radius:100px;padding:8px 16px;font-family:var(--font-mono);font-size:.68rem;color:var(--accent3);align-self:flex-start;flex-shrink:0;}
+.int-pill::before{content:'⚡';}
+.chart-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:28px;position:relative;overflow:hidden;}
+.chart-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--accent2),var(--accent3));}
+
+/* MULTIVIEW */
+.mv-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+.mv-full{grid-column:1/-1;}
+.mv-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px 22px 18px;position:relative;overflow:hidden;transition:border-color .2s,transform .18s;}
+.mv-card:hover{border-color:rgba(124,108,255,.4);transform:translateY(-2px);}
+.mv-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;opacity:0;transition:opacity .2s;}
+.mv-card:hover::before{opacity:1;}
+.mv-card:nth-child(1)::before{background:var(--accent);}
+.mv-card:nth-child(2)::before{background:var(--accent2);}
+.mv-card:nth-child(3)::before{background:var(--accent3);}
+.mv-card:nth-child(4)::before{background:#f9c846;}
+.mv-card:nth-child(5)::before{background:#ff8c69;}
+.mv-lbl{font-family:var(--font-mono);font-size:.62rem;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:5px;display:flex;align-items:center;gap:5px;}
+.dot{width:5px;height:5px;border-radius:50%;flex-shrink:0;}
+.mv-title{font-size:.9rem;font-weight:700;margin-bottom:14px;color:var(--text);}
+
+/* MISC */
+.vega-embed{width:100%!important;}
+.vega-embed summary{display:none!important;}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+
+/* FOOTER */
+.footer{border-top:1px solid var(--border);padding:22px 56px;font-family:var(--font-mono);font-size:.7rem;color:var(--muted);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="hglow"></div>
+  <div class="eyebrow">Assignment 3 · Vega-Lite · April 2026</div>
+  <h1>Data <span>Visualization</span> Dashboard</h1>
+  <div class="author-row">
+    <div class="author-chip"><div class="avatar">AB</div>Abhay Bhat</div>
+    <div class="chip"><strong>2024EET2357</strong></div>
+    <div class="chip">Dataset: <strong>HW_III.xlsx</strong> · SalesOrders · 43 rows</div>
+    <div class="chip">5 Views · <strong>Vega-Lite v5</strong></div>
+  </div>
+</header>
+
+<!-- NAV -->
+<nav class="nav-wrap">
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="switchTab('donut',this)"><span class="tnum">1</span>Donut Chart</button>
+    <button class="nav-tab"        onclick="switchTab('stream',this)"><span class="tnum">2</span>Streamgraph</button>
+    <button class="nav-tab"        onclick="switchTab('trellis',this)"><span class="tnum">3</span>Trellis Histogram</button>
+    <button class="nav-tab"        onclick="switchTab('heatmap',this)"><span class="tnum">4</span>Heatmap</button>
+    <button class="nav-tab"        onclick="switchTab('scatter',this)"><span class="tnum">5</span>Scatter Plot</button>
+    <button class="nav-tab mv"     onclick="switchTab('multiview',this)"><span class="tnum">⊞</span>Multiview</button>
+  </div>
+</nav>
+
+<!-- PAGE 1: DONUT -->
+<div class="page active" id="page-donut">
+  <div class="page-inner">
+    <div class="chart-hero">
+      <div>
+        <div class="eyebrow-sm">Chart 01 · Arc Mark</div>
+        <div class="page-title">Donut Chart — Rep vs Total Sales</div>
+        <div class="page-desc">Aggregates total revenue per sales rep. Each arc segment is proportional to that rep's cumulative sales. The inner radius creates the donut hole.</div>
+      </div>
+      <div class="int-pill">Hover any slice for tooltip</div>
+    </div>
+    <div class="chart-card"><div id="v-donut"></div></div>
+  </div>
+</div>
+
+<!-- PAGE 2: STREAMGRAPH -->
+<div class="page" id="page-stream">
+  <div class="page-inner">
+    <div class="chart-hero">
+      <div>
+        <div class="eyebrow-sm">Chart 02 · Area Mark · Temporal</div>
+        <div class="page-title">Streamgraph — Total Sales over Time by Item</div>
+        <div class="page-desc">Monthly aggregated totals stacked at center. Band width encodes relative item revenue. Monotone interpolation gives the organic stream shape.</div>
+      </div>
+      <div class="int-pill">Click legend to highlight item</div>
+    </div>
+    <div class="chart-card"><div id="v-stream"></div></div>
+  </div>
+</div>
+
+<!-- PAGE 3: TRELLIS -->
+<div class="page" id="page-trellis">
+  <div class="page-inner">
+    <div class="chart-hero">
+      <div>
+        <div class="eyebrow-sm">Chart 03 · Faceted · Layered</div>
+        <div class="page-title">Trellis Histogram — Units Distribution by Item</div>
+        <div class="page-desc">One histogram per item showing frequency distribution of order units. Red dashed rule overlays the per-item mean. Layered spec combines bar + rule marks.</div>
+      </div>
+      <div class="int-pill">Hover bars for count &amp; range</div>
+    </div>
+    <div class="chart-card"><div id="v-trellis"></div></div>
+  </div>
+</div>
+
+<!-- PAGE 4: HEATMAP -->
+<div class="page" id="page-heatmap">
+  <div class="page-inner">
+    <div class="chart-hero">
+      <div>
+        <div class="eyebrow-sm">Chart 04 · Rect Mark · Bonus</div>
+        <div class="page-title">Heatmap — Region × Rep Total Sales</div>
+        <div class="page-desc">Each cell encodes the sum of sales for a Region–Rep pair using a sequential color scale. Reveals dominant reps per region at a glance.</div>
+      </div>
+      <div class="int-pill">Click a cell to select / deselect</div>
+    </div>
+    <div class="chart-card"><div id="v-heatmap"></div></div>
+  </div>
+</div>
+
+<!-- PAGE 5: SCATTER -->
+<div class="page" id="page-scatter">
+  <div class="page-inner">
+    <div class="chart-hero">
+      <div>
+        <div class="eyebrow-sm">Chart 05 · Circle Mark · Bonus</div>
+        <div class="page-title">Scatter Plot — Unit Cost vs Total, Sized by Units</div>
+        <div class="page-desc">Explores price-to-revenue relationships per order. Circle size encodes units ordered; color encodes item category. Unselected points turn grey.</div>
+      </div>
+      <div class="int-pill">Drag to brush-select points</div>
+    </div>
+    <div class="chart-card"><div id="v-scatter"></div></div>
+  </div>
+</div>
+
+<!-- PAGE 6: MULTIVIEW -->
+<div class="page" id="page-multiview">
+  <div class="page-inner">
+    <div class="chart-hero">
+      <div>
+        <div class="eyebrow-sm">All 5 Charts · Multiview Layout</div>
+        <div class="page-title">Concatenated Multiview Dashboard</div>
+        <div class="page-desc">All five visualizations in a single responsive grid. Every interaction remains fully active.</div>
+      </div>
+    </div>
+    <div class="mv-grid">
+      <div class="mv-card">
+        <div class="mv-lbl"><span class="dot" style="background:#7c6cff"></span>Chart 01</div>
+        <div class="mv-title">Donut – Rep vs Total Sales</div>
+        <div id="mv-donut"></div>
+      </div>
+      <div class="mv-card">
+        <div class="mv-lbl"><span class="dot" style="background:#ff6c9d"></span>Chart 02</div>
+        <div class="mv-title">Streamgraph – Total over Time by Item</div>
+        <div id="mv-stream"></div>
+      </div>
+      <div class="mv-card mv-full">
+        <div class="mv-lbl"><span class="dot" style="background:#6cf0c2"></span>Chart 03</div>
+        <div class="mv-title">Trellis Histogram – Units Distribution per Item (with Mean Overlay)</div>
+        <div id="mv-trellis"></div>
+      </div>
+      <div class="mv-card">
+        <div class="mv-lbl"><span class="dot" style="background:#f9c846"></span>Chart 04</div>
+        <div class="mv-title">Heatmap – Region × Rep Total Sales</div>
+        <div id="mv-heatmap"></div>
+      </div>
+      <div class="mv-card">
+        <div class="mv-lbl"><span class="dot" style="background:#ff8c69"></span>Chart 05</div>
+        <div class="mv-title">Scatter – Unit Cost vs Total (sized by Units)</div>
+        <div id="mv-scatter"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<div class="footer">
+  <span>Data Visualization Dashboard · Assignment 3 · April 2026</span>
+  <span>Abhay Bhat · <strong style="color:var(--accent)">2024EET2357</strong> · Vega-Lite v5</span>
+</div>
+
+<script>
+// ── Tab Switcher ─────────────────────────────────────────
+// Track which tabs have been rendered already
+const _rendered = {};
+// Store vega views for resize
+const _views = {};
+
+function switchTab(name, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  btn.classList.add('active');
+
+  if (!_rendered[name]) {
+    _rendered[name] = true;
+    lazyRender(name);
+  } else {
+    // Already rendered — just signal a resize in case container changed
+    if (_views[name]) {
+      _views[name].forEach(v => v && v.resize && v.resize());
+    }
+  }
+}
+
+function lazyRender(name) {
+  const embed = (id, spec) => vegaEmbed(id, spec, OPT).then(r => {
+    if (!_views[name]) _views[name] = [];
+    _views[name].push(r.view);
+  });
+
+  if (name === 'donut')     embed('#v-donut',   specDonut());
+  if (name === 'stream')    embed('#v-stream',  specStream());
+  if (name === 'trellis')   embed('#v-trellis', specTrellis());
+  if (name === 'heatmap')   embed('#v-heatmap', specHeatmap());
+  if (name === 'scatter')   embed('#v-scatter', specScatter());
+  if (name === 'multiview') renderMultiview();
+}
+
+// ── Data ─────────────────────────────────────────────────
+const D=[
+  {"OrderDate":"2021-01-06","Region":"East","Rep":"Jones","Item":"Pencil","Units":95,"Unit Cost":1.99,"Total":189.05},
+  {"OrderDate":"2021-01-23","Region":"Central","Rep":"Kivell","Item":"Binder","Units":50,"Unit Cost":19.99,"Total":999.50},
+  {"OrderDate":"2021-02-09","Region":"Central","Rep":"Jardine","Item":"Pencil","Units":36,"Unit Cost":4.99,"Total":179.64},
+  {"OrderDate":"2021-02-26","Region":"Central","Rep":"Gill","Item":"Pen","Units":27,"Unit Cost":19.99,"Total":539.73},
+  {"OrderDate":"2021-03-15","Region":"West","Rep":"Sorvino","Item":"Pencil","Units":56,"Unit Cost":2.99,"Total":167.44},
+  {"OrderDate":"2021-04-01","Region":"East","Rep":"Jones","Item":"Binder","Units":60,"Unit Cost":4.99,"Total":299.40},
+  {"OrderDate":"2021-04-18","Region":"Central","Rep":"Andrews","Item":"Pencil","Units":75,"Unit Cost":1.99,"Total":149.25},
+  {"OrderDate":"2021-05-05","Region":"Central","Rep":"Jardine","Item":"Pencil","Units":90,"Unit Cost":4.99,"Total":449.10},
+  {"OrderDate":"2021-05-22","Region":"West","Rep":"Thompson","Item":"Pencil","Units":32,"Unit Cost":1.99,"Total":63.68},
+  {"OrderDate":"2021-06-08","Region":"East","Rep":"Jones","Item":"Binder","Units":60,"Unit Cost":8.99,"Total":539.40},
+  {"OrderDate":"2021-06-25","Region":"Central","Rep":"Morgan","Item":"Pencil","Units":90,"Unit Cost":4.99,"Total":449.10},
+  {"OrderDate":"2021-07-12","Region":"East","Rep":"Howard","Item":"Binder","Units":29,"Unit Cost":1.99,"Total":57.71},
+  {"OrderDate":"2021-07-29","Region":"East","Rep":"Parent","Item":"Binder","Units":81,"Unit Cost":19.99,"Total":1619.19},
+  {"OrderDate":"2021-08-15","Region":"East","Rep":"Jones","Item":"Pencil","Units":35,"Unit Cost":4.99,"Total":174.65},
+  {"OrderDate":"2021-09-01","Region":"Central","Rep":"Smith","Item":"Desk","Units":2,"Unit Cost":125.00,"Total":250.00},
+  {"OrderDate":"2021-09-18","Region":"East","Rep":"Jones","Item":"Pen Set","Units":16,"Unit Cost":15.99,"Total":255.84},
+  {"OrderDate":"2021-10-05","Region":"Central","Rep":"Morgan","Item":"Binder","Units":28,"Unit Cost":8.99,"Total":251.72},
+  {"OrderDate":"2021-10-22","Region":"East","Rep":"Jones","Item":"Pen","Units":64,"Unit Cost":8.99,"Total":575.36},
+  {"OrderDate":"2021-11-08","Region":"East","Rep":"Parent","Item":"Pen","Units":15,"Unit Cost":19.99,"Total":299.85},
+  {"OrderDate":"2021-11-25","Region":"Central","Rep":"Kivell","Item":"Pen Set","Units":96,"Unit Cost":4.99,"Total":479.04},
+  {"OrderDate":"2021-12-12","Region":"Central","Rep":"Smith","Item":"Pencil","Units":67,"Unit Cost":1.29,"Total":86.43},
+  {"OrderDate":"2021-12-29","Region":"East","Rep":"Parent","Item":"Pen Set","Units":74,"Unit Cost":15.99,"Total":1183.26},
+  {"OrderDate":"2022-01-15","Region":"Central","Rep":"Gill","Item":"Binder","Units":46,"Unit Cost":8.99,"Total":413.54},
+  {"OrderDate":"2022-02-01","Region":"Central","Rep":"Smith","Item":"Binder","Units":87,"Unit Cost":15.00,"Total":1305.00},
+  {"OrderDate":"2022-02-18","Region":"East","Rep":"Jones","Item":"Binder","Units":4,"Unit Cost":4.99,"Total":19.96},
+  {"OrderDate":"2022-03-07","Region":"West","Rep":"Sorvino","Item":"Binder","Units":7,"Unit Cost":19.99,"Total":139.93},
+  {"OrderDate":"2022-03-24","Region":"Central","Rep":"Jardine","Item":"Pen Set","Units":50,"Unit Cost":4.99,"Total":249.50},
+  {"OrderDate":"2022-04-10","Region":"Central","Rep":"Andrews","Item":"Pencil","Units":66,"Unit Cost":1.99,"Total":131.34},
+  {"OrderDate":"2022-04-27","Region":"East","Rep":"Howard","Item":"Pen","Units":96,"Unit Cost":4.99,"Total":479.04},
+  {"OrderDate":"2022-05-14","Region":"Central","Rep":"Gill","Item":"Pencil","Units":53,"Unit Cost":1.29,"Total":68.37},
+  {"OrderDate":"2022-05-31","Region":"Central","Rep":"Gill","Item":"Binder","Units":80,"Unit Cost":8.99,"Total":719.20},
+  {"OrderDate":"2022-06-17","Region":"Central","Rep":"Kivell","Item":"Desk","Units":5,"Unit Cost":125.00,"Total":625.00},
+  {"OrderDate":"2022-07-04","Region":"East","Rep":"Jones","Item":"Pen Set","Units":62,"Unit Cost":4.99,"Total":309.38},
+  {"OrderDate":"2022-07-21","Region":"Central","Rep":"Morgan","Item":"Pen Set","Units":55,"Unit Cost":12.49,"Total":686.95},
+  {"OrderDate":"2022-08-07","Region":"Central","Rep":"Kivell","Item":"Pen Set","Units":42,"Unit Cost":23.95,"Total":1005.90},
+  {"OrderDate":"2022-08-24","Region":"West","Rep":"Sorvino","Item":"Desk","Units":3,"Unit Cost":275.00,"Total":825.00},
+  {"OrderDate":"2022-09-10","Region":"Central","Rep":"Gill","Item":"Pencil","Units":7,"Unit Cost":1.29,"Total":9.03},
+  {"OrderDate":"2022-09-27","Region":"West","Rep":"Sorvino","Item":"Pen","Units":76,"Unit Cost":1.99,"Total":151.24},
+  {"OrderDate":"2022-10-14","Region":"West","Rep":"Thompson","Item":"Binder","Units":57,"Unit Cost":19.99,"Total":1139.43},
+  {"OrderDate":"2022-10-31","Region":"Central","Rep":"Andrews","Item":"Pencil","Units":14,"Unit Cost":1.29,"Total":18.06},
+  {"OrderDate":"2022-11-17","Region":"Central","Rep":"Jardine","Item":"Binder","Units":11,"Unit Cost":4.99,"Total":54.89},
+  {"OrderDate":"2022-12-04","Region":"Central","Rep":"Jardine","Item":"Binder","Units":94,"Unit Cost":19.99,"Total":1879.06},
+  {"OrderDate":"2022-12-21","Region":"Central","Rep":"Andrews","Item":"Binder","Units":28,"Unit Cost":4.99,"Total":139.72}
+];
+
+const IC={domain:["Pencil","Binder","Pen","Desk","Pen Set"],range:["#7c6cff","#ff6c9d","#6cf0c2","#f9c846","#ff8c69"]};
+const AX={labelColor:"#6b6b90",gridColor:"rgba(30,30,56,.7)",tickColor:"#1e1e38",domainColor:"#1e1e38",titleColor:"#9090b0"};
+const LEG={labelColor:"#9090b0",titleColor:"#9090b0",labelFont:"Space Mono",titleFont:"Space Mono",labelFontSize:10};
+const CFG={background:"transparent",view:{stroke:"#1e1e38"},axis:AX,legend:LEG,title:{color:"#e8e8f5"}};
+const OPT={actions:false,renderer:"svg",config:CFG};
+
+// ── Specs ─────────────────────────────────────────────────
+function specDonut(h){return{
+  $schema:"https://vega.github.io/schema/vega-lite/v5.json",
+  width:"container",height:h||390,data:{values:D},
+  transform:[{aggregate:[{op:"sum",field:"Total",as:"TS"}],groupby:["Rep"]}],
+  mark:{type:"arc",innerRadius:Math.round((h||390)*.21),outerRadius:Math.round((h||390)*.39),stroke:"#06060f",strokeWidth:2},
+  encoding:{
+    theta:{field:"TS",type:"quantitative"},
+    color:{field:"Rep",type:"nominal",scale:{scheme:"tableau20"},legend:{...LEG,title:"Sales Rep"}},
+    tooltip:[{field:"Rep",type:"nominal",title:"Rep"},{field:"TS",type:"quantitative",title:"Total Sales ($)",format:",.2f"}]
+  }
+};}
+
+function specStream(h){return{
+  $schema:"https://vega.github.io/schema/vega-lite/v5.json",
+  width:"container",height:h||340,data:{values:D},
+  transform:[{timeUnit:"yearmonth",field:"OrderDate",as:"Month"},{aggregate:[{op:"sum",field:"Total",as:"MT"}],groupby:["Month","Item"]}],
+  params:[{name:"iSel",select:{type:"point",fields:["Item"]},bind:"legend"}],
+  mark:{type:"area",interpolate:"monotone"},
+  encoding:{
+    x:{field:"Month",type:"temporal",title:"Date",axis:{...AX,labelAngle:-35,format:"%b %Y"}},
+    y:{field:"MT",type:"quantitative",stack:"center",axis:{...AX,title:"Total Sales ($)"}},
+    color:{field:"Item",type:"nominal",scale:IC,legend:{...LEG,title:"Item"}},
+    opacity:{condition:{param:"iSel",value:1},value:.1},
+    tooltip:[{field:"Item",type:"nominal",title:"Item"},{field:"Month",type:"temporal",title:"Month",format:"%b %Y"},{field:"MT",type:"quantitative",title:"Total ($)",format:",.2f"}]
+  }
+};}
+
+function specTrellis(fw,fh){return{
+  $schema:"https://vega.github.io/schema/vega-lite/v5.json",
+  width:fw||188,height:fh||160,data:{values:D},
+  facet:{field:"Item",type:"nominal",columns:5,header:{labelColor:"#e8e8f5",labelFont:"Syne",labelFontSize:11,labelFontWeight:"bold"}},
+  spec:{layer:[
+    {mark:{type:"bar",color:"#7c6cff",opacity:.82,cornerRadiusTopLeft:3,cornerRadiusTopRight:3},
+     encoding:{
+       x:{bin:{maxbins:8},field:"Units",type:"quantitative",title:"Units",axis:AX},
+       y:{aggregate:"count",type:"quantitative",title:"Count",axis:AX},
+       tooltip:[{bin:true,field:"Units",type:"quantitative",title:"Units range"},{aggregate:"count",type:"quantitative",title:"Count"}]
+     }},
+    {mark:{type:"rule",color:"#ff6c9d",strokeWidth:2,strokeDash:[5,3]},
+     encoding:{x:{aggregate:"mean",field:"Units",type:"quantitative"},tooltip:[{aggregate:"mean",field:"Units",type:"quantitative",title:"Mean Units",format:".1f"}]}}
+  ]},
+  config:{...CFG}
+};}
+
+function specHeatmap(h){return{
+  $schema:"https://vega.github.io/schema/vega-lite/v5.json",
+  width:"container",height:h||330,data:{values:D},
+  transform:[{aggregate:[{op:"sum",field:"Total",as:"TS"}],groupby:["Region","Rep"]}],
+  params:[{name:"cSel",select:{type:"point",on:"click",fields:["Region","Rep"]}}],
+  mark:{type:"rect",cornerRadius:4},
+  encoding:{
+    x:{field:"Rep",type:"nominal",title:"Sales Rep",axis:{...AX,labelAngle:-30}},
+    y:{field:"Region",type:"nominal",title:"Region",axis:AX},
+    color:{field:"TS",type:"quantitative",scale:{scheme:"purplebluegreen"},legend:{...LEG,title:"Total ($)"}},
+    opacity:{condition:{param:"cSel",value:1},value:.3},
+    tooltip:[{field:"Rep",type:"nominal",title:"Rep"},{field:"Region",type:"nominal",title:"Region"},{field:"TS",type:"quantitative",title:"Total Sales ($)",format:",.2f"}]
+  }
+};}
+
+function specScatter(h){return{
+  $schema:"https://vega.github.io/schema/vega-lite/v5.json",
+  width:"container",height:h||340,data:{values:D},
+  params:[{name:"brush",select:{type:"interval"}}],
+  mark:{type:"circle",opacity:.9,stroke:"#06060f",strokeWidth:.5},
+  encoding:{
+    x:{field:"Unit Cost",type:"quantitative",title:"Unit Cost ($)",scale:{zero:false},axis:AX},
+    y:{field:"Total",type:"quantitative",title:"Total Sales ($)",axis:AX},
+    size:{field:"Units",type:"quantitative",scale:{range:[40,580]},legend:{...LEG,title:"Units"}},
+    color:{
+      condition:{param:"brush",field:"Item",type:"nominal",scale:IC,legend:{...LEG,title:"Item"}},
+      value:"#1a1a30"
+    },
+    tooltip:[{field:"Rep",type:"nominal",title:"Rep"},{field:"Item",type:"nominal",title:"Item"},{field:"Unit Cost",type:"quantitative",title:"Unit Cost ($)",format:".2f"},{field:"Units",type:"quantitative",title:"Units"},{field:"Total",type:"quantitative",title:"Total ($)",format:",.2f"}]
+  }
+};}
+
+// ── Render first tab (donut) eagerly on load ────────────────
+_rendered['donut'] = true;
+vegaEmbed('#v-donut', specDonut(), OPT).then(r => { _views['donut'] = [r.view]; });
+
+// ── Render multiview (lazy) ────────────────────────────────
+function renderMultiview(){
+  const embed = (id, spec) => vegaEmbed(id, spec, OPT).then(r => {
+    if (!_views['multiview']) _views['multiview'] = [];
+    _views['multiview'].push(r.view);
+  });
+  embed('#mv-donut',   specDonut(290));
+  embed('#mv-stream',  specStream(280));
+  embed('#mv-trellis', specTrellis(150,130));
+  embed('#mv-heatmap', specHeatmap(270));
+  embed('#mv-scatter', specScatter(270));
+}
+</script>
+</body>
+</html>
